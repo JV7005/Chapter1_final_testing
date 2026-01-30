@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>British India Album</title>
+
+<link rel="stylesheet" href="css/style.css">
+
+<script src="jquery.min.js"></script>
+<script src="turn.min.js"></script>
+
+
+</head>
+
+<body>
+
+<div class="navbar">
+  
+  <button id="prev"  class="nav-btn">‹</button>
+  <span id="pageInfo">
+    <span id="cur">Cover</span> / <span id="tot">54</span>
+  </span>
+  <button id="next"  class="nav-btn">›</button>
+
+  <button id="first">First</button>
+  <button id="last">Last</button>
+  <button id="quit">Exit</button>
+  <button id="audioToggle">🎵 Music</button>
+
+  
+</div>
+
+<audio id="bgm" loop preload="auto">
+  <source src="audio/bgm_ch1_01.mp3" type="audio/mpeg">
+</audio>
+
+
+
+<div id="zoomStage">
+  <div id="tap-prev" class="mobile-tap-area"></div>
+  <div id="tap-next" class="mobile-tap-area"></div>  
+  <div id="flipbook"></div>
+</div>
+
+
+
+
+<div class="zoom-bar">
+  <button id="zoomOut">–</button>
+  <button id="zoomReset">100%</button>
+  <button id="zoomIn">+</button>
+</div>
+
+<script>
+(function(){
+    const TOTAL_PAGES = 55;
+    const A4_RATIO = 1.4142;
+
+    // ---------- BUILD PAGES ----------
+    function srcFor(i){
+        return 'images/page-' + String(i).padStart(3,'0') + '.jpg';
+    }
+    for(let i=1;i<=TOTAL_PAGES;i++){
+        $('#flipbook').append(`<div><img src="${srcFor(i)}"></div>`);
+    }
+
+    // ---------- SIZE & INITIALIZATION ----------
+    function calcSize(){
+        let h = Math.min(window.innerHeight * 0.9, 1400);
+        let w = h / A4_RATIO;
+        if(w > window.innerWidth * 0.95){
+            w = window.innerWidth * 0.95;
+            h = w * A4_RATIO;
+        }
+        return { w: Math.round(w), h: Math.round(h) };
+    }
+
+    function init(){
+        const s = calcSize();
+        const isMobile = window.innerWidth <= 768;
+        $('#flipbook').turn({
+            width: s.w,
+            height: s.h,
+            display: 'single',
+            autoCenter: true,
+            gradients: !isMobile,
+            acceleration: !isMobile
+        });
+        document.getElementById('tot').textContent = TOTAL_PAGES - 1;
+        updateNav();
+    }
+
+    function resize(){
+        const s = calcSize();
+        $('#flipbook').turn('size', s.w, s.h);
+    }
+
+    $(init);
+    window.addEventListener('resize', resize);
+
+    // ---------- NAVIGATION ----------
+    const flip = () => $('#flipbook');
+    const cur   = document.getElementById('cur');
+    const prev  = document.getElementById('prev');
+    const next  = document.getElementById('next');
+    const first = document.getElementById('first');
+    const last  = document.getElementById('last');
+
+    function page(){ return flip().turn('page'); }
+    function set(p){ flip().turn('page', p); }
+
+    function updateNav(){
+        const p = page();
+        cur.textContent = p === 1 ? 'Cover' : p - 1;
+        prev.disabled = first.disabled = (p === 1);
+        next.disabled = last.disabled  = (p === TOTAL_PAGES);
+    }
+
+    prev.onclick  = () => set(page() - 1);
+    next.onclick  = () => set(page() + 1);
+    first.onclick = () => set(1);
+    last.onclick  = () => set(TOTAL_PAGES);
+
+    // ---------- ZOOM ----------
+    let zoomLevel = 1.0;
+    const ZOOM_STEP = 0.1;
+    const ZOOM_MIN  = 1.0;
+    const ZOOM_MAX  = 1.6;
+    const zoomTarget = document.getElementById('flipbook');
+
+    function applyZoom(){
+        zoomTarget.style.transform = `scale(${zoomLevel})`;
+        // Hide tap zones if zoomed in so they don't block dragging
+        if (zoomLevel > 1.0) {
+            $('.mobile-tap-area').hide();
+        } else {
+            $('.mobile-tap-area').show();
+        }
+    }
+
+    document.getElementById('zoomIn').onclick = () => {
+        zoomLevel = Math.min(ZOOM_MAX, +(zoomLevel + ZOOM_STEP).toFixed(2));
+        applyZoom();
+    };
+    document.getElementById('zoomOut').onclick = () => {
+        zoomLevel = Math.max(ZOOM_MIN, +(zoomLevel - ZOOM_STEP).toFixed(2));
+        applyZoom();
+    };
+    document.getElementById('zoomReset').onclick = () => {
+        zoomLevel = 1.0;
+        applyZoom();
+    };
+
+    $('#flipbook').on('turning turned', function(){
+        zoomLevel = 1.0;
+        applyZoom();
+        updateNav();
+    });
+
+    // ---------- AUDIO & QUIT ----------
+    document.getElementById('quit').onclick = () => {
+        document.body.innerHTML = '<div style="height:100vh; display:flex; align-items:center; justify-content:center; background:#FEE3C6; color:#555; text-align:center;"><div><p style="font-size:18px;">Thank you for viewing this album.</p><p>You may now close this window.</p></div></div>';
+    };
+
+    const bgm = document.getElementById('bgm');
+    bgm.volume = 0.25;
+    const musicBtn = document.getElementById('audioToggle');
+    musicBtn.addEventListener('click', () => {
+        if (bgm.paused) { bgm.play(); musicBtn.textContent = ' 🔇 Music'; }
+        else { bgm.pause(); musicBtn.textContent = ' 🎵 Music'; }
+    });
+
+    // ---------- MOBILE TAP ZONES ----------
+    if (window.innerWidth <= 768) {
+        document.getElementById('tap-prev').addEventListener('touchend', function(e) {
+            e.preventDefault();
+            $('#flipbook').turn('previous');
+        });
+        document.getElementById('tap-next').addEventListener('touchend', function(e) {
+            e.preventDefault();
+            $('#flipbook').turn('next');
+        });
+    }
+})();
+</script>
+
+</body>
+</html>
